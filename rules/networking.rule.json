@@ -1,0 +1,32 @@
+[
+  {
+    "id": "STG-NET-001",
+    "description": "Public network access must be disabled",
+    "appliesToType": "microsoft.storage/storageAccounts",
+    "field": "publicNetworkAccess",
+    "operator": "eq",
+    "expected": "Disabled",
+    "bladePath": "networking",
+    "uiLabel": "Public network access"
+  },
+  {
+    "id": "STG-NET-002",
+    "description": "Network default action must be Deny",
+    "appliesToType": "microsoft.storage/storageAccounts",
+    "field": "defaultNetworkAction",
+    "operator": "eq",
+    "expected": "Deny",
+    "bladePath": "networking",
+    "uiLabel": "Public network access"
+  },
+  {
+    "id": "STG-NET-003",
+    "description": "Anonymous blob public access must be disabled",
+    "appliesToType": "microsoft.storage/storageAccounts",
+    "field": "allowBlobPublicAccess",
+    "operator": "eq",
+    "expected": false,
+    "bladePath": "configuration",
+    "uiLabel": "Allow Blob anonymous access"
+  }
+]

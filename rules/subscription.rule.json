@@ -1,0 +1,33 @@
+[
+  {
+    "id": "SUB-ID-001",
+    "description": "Resource must reside in the approved subscription",
+    "appliesToType": "microsoft.storage/storageAccounts",
+    "field": "subscriptionId",
+    "operator": "eq",
+    "expectedFromEnv": "AZURE_SUBSCRIPTION_IDS",
+    "sensitive": true,
+    "bladePath": "overview",
+    "uiLabel": "Subscription ID"
+  },
+  {
+    "id": "SUB-ID-002",
+    "description": "Resource must not reside in an unapproved (foreign) subscription",
+    "appliesToType": "microsoft.storage/storageAccounts",
+    "field": "subscriptionId",
+    "operator": "eq",
+    "expected": "11111111-1111-1111-1111-111111111111",
+    "sensitive": true,
+    "bladePath": "overview",
+    "uiLabel": "Subscription ID"
+  },
+  {
+    "id": "SUB-TEN-001",
+    "description": "Resource must belong to the approved tenant",
+    "appliesToType": "microsoft.storage/storageAccounts",
+    "field": "tenantId",
+    "operator": "eq",
+    "expectedFromEnv": "AZURE_TENANT_ID",
+    "sensitive": true
+  }
+]

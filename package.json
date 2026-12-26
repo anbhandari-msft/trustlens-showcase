@@ -1,0 +1,42 @@
+{
+  "name": "trustlens",
+  "version": "0.1.0",
+  "description": "AI-assisted Azure compliance validation, evidence collection, and remediation planning.",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/anbhandari-msft/trustlens-showcase.git"
+  },
+  "author": "Anand Bhandari",
+  "type": "module",
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "auth:capture": "tsx src/auth/portalLogin.ts",
+    "compliance": "tsx src/index.ts",
+    "test": "playwright test",
+    "typecheck": "tsc --noEmit"
+  },
+  "keywords": [
+    "azure",
+    "compliance",
+    "resource-graph",
+    "playwright",
+    "evidence",
+    "governance"
+  ],
+  "license": "MIT",
+  "dependencies": {
+    "@azure/arm-resourcegraph": "^4.2.1",
+    "@azure/identity": "^4.4.1",
+    "dotenv": "^16.4.5",
+    "p-limit": "^5.0.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.46.0",
+    "@types/node": "^20.14.0",
+    "tsx": "^4.16.0",
+    "typescript": "^5.5.0"
+  }
+}

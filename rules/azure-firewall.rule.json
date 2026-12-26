@@ -1,0 +1,22 @@
+[
+  {
+    "id": "FW-TI-001",
+    "description": "Threat intelligence mode must be Alert or Deny",
+    "appliesToType": "microsoft.network/azureFirewalls",
+    "field": "threatIntelMode",
+    "operator": "in",
+    "expected": ["Alert", "Deny"],
+    "bladePath": "overview",
+    "uiLabel": "Threat intelligence mode"
+  },
+  {
+    "id": "FW-NET-001",
+    "description": "No network rule may allow Any source to Any destination and port",
+    "appliesToType": "microsoft.network/azureFirewalls",
+    "field": "anyAnyNetworkAllow",
+    "operator": "eq",
+    "expected": false,
+    "bladePath": "networkRuleCollections",
+    "uiLabel": "Network rules"
+  }
+]

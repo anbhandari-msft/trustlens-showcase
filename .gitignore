@@ -1,0 +1,9 @@
+node_modules/
+dist/
+output/
+.auth/
+.env
+*.log
+playwright-report/
+test-results/
+*.zip

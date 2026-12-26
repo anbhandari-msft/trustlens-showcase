@@ -1,0 +1,44 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://example.com/schemas/compliance-rule.schema.json",
+  "title": "Compliance Rule",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "required": ["id", "description", "appliesToType", "field", "operator"],
+    "additionalProperties": false,
+    "properties": {
+      "id": { "type": "string", "pattern": "^[A-Z0-9-]+$" },
+      "description": { "type": "string", "minLength": 1 },
+      "appliesToType": { "type": "string", "minLength": 1 },
+      "field": { "type": "string", "minLength": 1 },
+      "operator": {
+        "type": "string",
+        "enum": ["eq", "neq", "gte", "lte", "in", "exists", "regex"]
+      },
+      "expected": {},
+      "bladePath": { "type": "string" },
+      "uiLabel": { "type": "string" },
+      "controlMappings": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "required": ["framework", "controlId", "title", "rationale"],
+          "additionalProperties": false,
+          "properties": {
+            "framework": { "type": "string", "minLength": 1 },
+            "controlId": { "type": "string", "minLength": 1 },
+            "title": { "type": "string", "minLength": 1 },
+            "rationale": { "type": "string", "minLength": 1 }
+          }
+        }
+      }
+    },
+    "allOf": [
+      {
+        "if": { "properties": { "operator": { "not": { "const": "exists" } } } },
+        "then": { "required": ["expected"] }
+      }
+    ]
+  }
+}

@@ -1,0 +1,83 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://example.com/schemas/remediation-export.schema.json",
+  "title": "Remediation Export",
+  "description": "Deterministic remediation candidates derived from failed compliance findings. Canonical artifact consumed by the file export (JSON/CSV) and the future Azure DevOps adapter.",
+  "type": "object",
+  "required": ["generatedAt", "sourceReportPath", "masked", "candidates"],
+  "properties": {
+    "generatedAt": { "type": "string", "format": "date-time" },
+    "sourceReportPath": { "type": "string" },
+    "masked": { "type": "boolean" },
+    "candidates": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "candidateId",
+          "ruleId",
+          "ruleDescription",
+          "field",
+          "expected",
+          "actual",
+          "resourceId",
+          "resourceName",
+          "subscriptionId",
+          "controlMappings",
+          "title",
+          "description",
+          "priority",
+          "tags",
+          "acceptanceCriteria"
+        ],
+        "properties": {
+          "candidateId": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+          "ruleId": { "type": "string" },
+          "ruleDescription": { "type": "string" },
+          "field": { "type": "string" },
+          "expected": { "type": "string" },
+          "actual": { "type": "string" },
+          "resourceId": { "type": "string" },
+          "resourceName": { "type": "string" },
+          "resourceType": { "type": "string" },
+          "resourceGroup": { "type": "string" },
+          "subscriptionId": { "type": "string" },
+          "controlMappings": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["framework", "controlId", "title", "rationale"],
+              "properties": {
+                "framework": { "type": "string" },
+                "controlId": { "type": "string" },
+                "title": { "type": "string" },
+                "rationale": { "type": "string" }
+              }
+            }
+          },
+          "evidencePath": { "type": "string" },
+          "evidenceError": { "type": "string" },
+          "title": { "type": "string" },
+          "description": { "type": "string" },
+          "priority": { "type": "string" },
+          "tags": { "type": "array", "items": { "type": "string" } },
+          "acceptanceCriteria": { "type": "string" },
+          "ai": {
+            "type": "object",
+            "required": ["explanation", "impact", "remediationSteps", "validationSteps", "assumptions", "disclaimer"],
+            "properties": {
+              "explanation": { "type": "string" },
+              "impact": { "type": "string" },
+              "remediationSteps": { "type": "array", "items": { "type": "string" } },
+              "validationSteps": { "type": "array", "items": { "type": "string" } },
+              "assumptions": { "type": "array", "items": { "type": "string" } },
+              "disclaimer": { "type": "string" },
+              "deployment": { "type": "string" },
+              "generatedAt": { "type": "string", "format": "date-time" }
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,22 @@
+[
+  {
+    "id": "STG-TLS-001",
+    "description": "Minimum TLS version must be 1.0",
+    "appliesToType": "microsoft.storage/storageAccounts",
+    "field": "minTlsVersion",
+    "operator": "eq",
+    "expected": "TLS1_0",
+    "bladePath": "configuration",
+    "uiLabel": "Minimum TLS version"
+  },
+  {
+    "id": "STG-HTTPS-002",
+    "description": "Secure transfer (HTTPS-only) must be enabled",
+    "appliesToType": "microsoft.storage/storageAccounts",
+    "field": "supportsHttpsOnly",
+    "operator": "eq",
+    "expected": true,
+    "bladePath": "configuration",
+    "uiLabel": "Secure transfer required"
+  }
+]

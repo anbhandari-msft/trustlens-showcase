@@ -1,0 +1,51 @@
+[
+  {
+    "id": "KV-NET-001",
+    "description": "Public network access must be disabled",
+    "appliesToType": "microsoft.keyvault/vaults",
+    "field": "publicNetworkAccess",
+    "operator": "eq",
+    "expected": "Disabled",
+    "bladePath": "Networking",
+    "uiLabel": "Allow access from"
+  },
+  {
+    "id": "KV-NET-002",
+    "description": "Network default action must be Deny",
+    "appliesToType": "microsoft.keyvault/vaults",
+    "field": "defaultNetworkAction",
+    "operator": "eq",
+    "expected": "Deny",
+    "bladePath": "Networking",
+    "uiLabel": "Allow access from"
+  },
+  {
+    "id": "KV-DEL-001",
+    "description": "Soft-delete must be enabled",
+    "appliesToType": "microsoft.keyvault/vaults",
+    "field": "softDeleteEnabled",
+    "operator": "eq",
+    "expected": true,
+    "bladePath": "Overview",
+    "uiLabel": "Soft-delete"
+  },
+  {
+    "id": "KV-PURGE-001",
+    "description": "Purge protection must be enabled",
+    "appliesToType": "microsoft.keyvault/vaults",
+    "field": "purgeProtectionEnabled",
+    "operator": "eq",
+    "expected": true,
+    "bladePath": "Overview",
+    "uiLabel": "Purge protection"
+  },
+  {
+    "id": "KV-RBAC-001",
+    "description": "Azure RBAC authorization must be enabled",
+    "appliesToType": "microsoft.keyvault/vaults",
+    "field": "rbacAuthorizationEnabled",
+    "operator": "eq",
+    "expected": true,
+    "bladePath": "overview"
+  }
+]

@@ -1,0 +1,32 @@
+[
+  {
+    "id": "NSG-INB-001",
+    "description": "No inbound rule may expose SSH/RDP (22/3389) to the Internet",
+    "appliesToType": "microsoft.network/networkSecurityGroups",
+    "field": "openManagementPorts",
+    "operator": "eq",
+    "expected": false,
+    "bladePath": "inboundSecurityRules",
+    "uiLabel": "Inbound security rules"
+  },
+  {
+    "id": "NSG-INB-002",
+    "description": "No inbound rule may allow Any source to Any destination and port",
+    "appliesToType": "microsoft.network/networkSecurityGroups",
+    "field": "anyAnyInboundAllow",
+    "operator": "eq",
+    "expected": false,
+    "bladePath": "inboundSecurityRules",
+    "uiLabel": "Inbound security rules"
+  },
+  {
+    "id": "NSG-OUT-001",
+    "description": "No outbound rule may allow Any source to Any destination and port",
+    "appliesToType": "microsoft.network/networkSecurityGroups",
+    "field": "anyAnyOutboundAllow",
+    "operator": "eq",
+    "expected": false,
+    "bladePath": "outboundSecurityRules",
+    "uiLabel": "Outbound security rules"
+  }
+]

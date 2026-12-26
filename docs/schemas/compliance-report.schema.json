@@ -1,0 +1,93 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://example.com/schemas/compliance-report.schema.json",
+  "title": "Compliance Report",
+  "type": "object",
+  "required": ["generatedAt", "subscriptionIds", "summary", "findings"],
+  "properties": {
+    "generatedAt": { "type": "string", "format": "date-time" },
+    "subscriptionIds": { "type": "array", "items": { "type": "string" } },
+    "summary": {
+      "type": "object",
+      "required": ["total", "passed", "failed", "compliancePercent"],
+      "properties": {
+        "total": { "type": "integer", "minimum": 0 },
+        "passed": { "type": "integer", "minimum": 0 },
+        "failed": { "type": "integer", "minimum": 0 },
+        "compliancePercent": { "type": "integer", "minimum": 0, "maximum": 100 }
+      }
+    },
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "resourceId",
+          "resourceName",
+          "subscriptionId",
+          "ruleId",
+          "ruleDescription",
+          "field",
+          "expected",
+          "actual",
+          "status"
+        ],
+        "properties": {
+          "resourceId": { "type": "string" },
+          "resourceName": { "type": "string" },
+          "resourceType": { "type": "string" },
+          "subscriptionId": { "type": "string" },
+          "ruleId": { "type": "string" },
+          "ruleDescription": { "type": "string" },
+          "field": { "type": "string" },
+          "expected": {},
+          "actual": {},
+          "status": { "type": "string", "enum": ["pass", "fail"] },
+          "controlMappings": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["framework", "controlId", "title", "rationale"],
+              "properties": {
+                "framework": { "type": "string" },
+                "controlId": { "type": "string" },
+                "title": { "type": "string" },
+                "rationale": { "type": "string" }
+              }
+            }
+          },
+          "evidencePath": { "type": "string" },
+          "evidenceError": { "type": "string" },
+          "aiEnrichment": {
+            "type": "object",
+            "required": ["status"],
+            "properties": {
+              "status": { "type": "string", "enum": ["generated", "disabled", "unavailable"] },
+              "disclaimer": { "type": "string" },
+              "error": { "type": "string" },
+              "provenance": {
+                "type": "object",
+                "required": ["deployment", "generatedAt"],
+                "properties": {
+                  "deployment": { "type": "string" },
+                  "generatedAt": { "type": "string", "format": "date-time" }
+                }
+              },
+              "draft": {
+                "type": "object",
+                "required": ["explanation", "impact", "remediationSteps", "validationSteps", "assumptions"],
+                "properties": {
+                  "explanation": { "type": "string" },
+                  "impact": { "type": "string" },
+                  "remediationSteps": { "type": "array", "items": { "type": "string" } },
+                  "validationSteps": { "type": "array", "items": { "type": "string" } },
+                  "assumptions": { "type": "array", "items": { "type": "string" } }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,237 @@
+# TrustLens ambient compliance pipeline (see docs/13-runbook.md, Ambient scheduled runs).
+#
+# This is the NON-PROMPT trigger that makes TrustLens "ambient": on a schedule it
+# runs the existing deterministic pipeline (discover -> validate -> report ->
+# remediation -> optional ADO publish) unattended, and surfaces the outcome for a
+# human to review (published report artifacts + ReviewRequired-tagged work items).
+#
+# Ambient, but still human-gated and safe by construction:
+#   - Deterministic rules alone decide pass/fail; the schedule only decides WHEN.
+#   - TrustLens uses READER access to Azure and never modifies Azure resources.
+#   - Every created work item is tagged AutomatedFinding + ReviewRequired and
+#     carries a human-review banner.
+#   - EVIDENCE_MODE=none on hosted runs: portal storage state is too sensitive to
+#     place in CI. Visual evidence stays a local/operator step for now.
+#   - ADO_DRY_RUN defaults to dry-run (build JSON Patch payloads, create no
+#     tickets). To create real work items, add a pipeline variable
+#     ADO_DRY_RUN=false (see setup below). Unset stays safe (dry-run).
+#
+# ---------------------------------------------------------------------------
+# ONE-TIME SETUP (Azure DevOps project settings; nothing here needs a secret in
+# the repo):
+#
+# 1. Service connections (Project settings > Service connections):
+#    a. A GitHub connection to your copy of this repository. The "New pipeline"
+#       wizard creates this for you when you point it at this YAML on GitHub.
+#    b. An Azure Resource Manager connection named 'trustlens-azure' whose
+#       service principal has the READER role on the target subscription / RG.
+#
+# 2. Pipeline variables (Edit pipeline > Variables). Non-secret unless noted:
+#      AZURE_TENANT_ID
+#      AZURE_SUBSCRIPTION_IDS      comma-separated subscription id(s)
+#      AZURE_RESOURCE_GROUPS       e.g. rg-compliance-test (optional scope)
+#      AZURE_DEVOPS_ORG_URL        https://dev.azure.com/<your-org>
+#      AZURE_DEVOPS_PROJECT        TrustLens
+#      AZURE_DEVOPS_PAT   (SECRET) work-item-write PAT. Only needed once you set
+#                                  ADO_DRY_RUN=false. Alternatively grant the
+#                                  'trustlens-azure' service principal work-item
+#                                  write in ADO and leave the PAT unset (the
+#                                  client falls back to an AAD token).
+#      ADO_DRY_RUN                 set to "false" to create real work items.
+#                                  Omit to stay in dry-run (the safe default;
+#                                  it is deliberately not pinned in YAML so this
+#                                  UI value is authoritative).
+#
+# 2a. OPTIONAL — AI enrichment (default OFF). Grounded, masked, schema-validated
+#     draft explanations for FAILED findings; never changes verdicts. Set these
+#     pipeline variables to enable it:
+#      AI_ENRICHMENT               'true' to enable (default off / unset)
+#      AZURE_OPENAI_ENDPOINT       e.g. https://<resource>.cognitiveservices.azure.com/
+#      AZURE_OPENAI_DEPLOYMENT     e.g. gpt-5-mini
+#     Auth is KEYLESS: DefaultAzureCredential reuses the AzureCLI@2 login, so the
+#     'trustlens-azure' SP must have the 'Cognitive Services OpenAI User' role on
+#     the Azure OpenAI resource. api-version and reasoning effort use code
+#     defaults; no api key is passed (see the env block note).
+#
+# 3. OPTIONAL — visual evidence (default OFF). To capture + attach masked portal
+#    screenshots, run the pipeline manually and tick the 'captureEvidence'
+#    parameter AND provide the portal session as a secure file (Pipelines >
+#    Library > Secure files) named 'trustlens-portal-state': capture it locally
+#    with `npm run auth:capture` (produces .auth/state.json) and upload that file.
+#    It is a live credential — keep it authorized to this pipeline only; it is
+#    never committed or published. The evidence steps are compiled OUT entirely
+#    when captureEvidence is false, so the secure file is NOT required for the
+#    default (scheduled, evidence-off) runs.
+#    See docs/13-runbook.md (Evidence in the pipeline).
+# ---------------------------------------------------------------------------
+
+# captureEvidence gates the evidence path at COMPILE time (not runtime). A runtime
+# `condition:` cannot help here: DownloadSecureFile@1 resolves its secure file
+# during YAML compilation, so a conditioned-out step still fails validation when
+# the file is absent. Template `${{ if }}` removes the steps from the compiled
+# pipeline instead. Scheduled/triggered runs use this default (false).
+parameters:
+  - name: captureEvidence
+    displayName: Capture masked portal evidence (requires the trustlens-portal-state secure file)
+    type: boolean
+    default: false
+
+trigger: none   # not a CI-on-push pipeline
+pr: none
+
+schedules:
+  - cron: "0 6 * * *"           # 06:00 UTC daily
+    displayName: Daily compliance sweep
+    branches:
+      include:
+        - main
+    always: true                # run on schedule even without new commits
+
+pool:
+  vmImage: ubuntu-latest
+
+variables:
+  - name: TRUSTLENS_TRIGGER
+    value: schedule
+  # EVIDENCE_MODE follows the captureEvidence parameter: 'failures' when opted in,
+  # otherwise 'none'. Resolved at compile time so the default schedule stays off.
+  - ${{ if eq(parameters.captureEvidence, true) }}:
+    - name: EVIDENCE_MODE
+      value: failures
+  - ${{ if not(eq(parameters.captureEvidence, true)) }}:
+    - name: EVIDENCE_MODE
+      value: none
+  - name: REMEDIATION_EXPORT
+    value: "true"
+  - name: ADO_PUBLISH
+    value: "true"
+  # ADO_DRY_RUN is intentionally NOT pinned here. A root-level YAML variable would
+  # override the pipeline-settings UI value, making the live switch un-toggleable
+  # without a code change. Instead it is a pipeline (UI) variable: set it to
+  # "false" to create real work items, or leave it unset. An unset value arrives
+  # as the unexpanded macro "$(ADO_DRY_RUN)", which sanitizeEnvValue blanks so the
+  # code default (dry-run) applies — safe by default. See docs/13-runbook.md
+  # (Going live with ADO ticketing).
+
+steps:
+  - task: NodeTool@0
+    displayName: Use Node 20
+    inputs:
+      versionSpec: "20.x"
+
+  - script: npm ci
+    displayName: Install dependencies
+
+  - script: npm run typecheck
+    displayName: Typecheck
+
+  # Chromium is required by the PDF reporter (htmlToPdf) on EVERY run, and also by
+  # optional portal evidence capture. Install it unconditionally so the default
+  # (evidence-off) run can still render the PDF report.
+  - script: npx playwright install --with-deps chromium
+    displayName: Install Chromium (PDF rendering + optional evidence)
+
+  # Evidence-only step, present in the compiled pipeline ONLY when captureEvidence
+  # is true. The portal session is a live credential: supplied ONLY via an
+  # access-controlled secure file, referenced by path, never printed or published.
+  - ${{ if eq(parameters.captureEvidence, true) }}:
+    - task: DownloadSecureFile@1
+      name: portalState
+      displayName: Download portal session (evidence only)
+      inputs:
+        secureFile: trustlens-portal-state
+
+  - task: AzureCLI@2
+    displayName: Run TrustLens compliance (Reader)
+    inputs:
+      azureSubscription: trustlens-azure   # ARM service connection (Reader)
+      scriptType: bash
+      scriptLocation: inlineScript
+      inlineScript: npm run compliance
+    env:
+      AZURE_TENANT_ID: $(AZURE_TENANT_ID)
+      AZURE_SUBSCRIPTION_IDS: $(AZURE_SUBSCRIPTION_IDS)
+      AZURE_RESOURCE_GROUPS: $(AZURE_RESOURCE_GROUPS)
+      AZURE_DEVOPS_ORG_URL: $(AZURE_DEVOPS_ORG_URL)
+      AZURE_DEVOPS_PROJECT: $(AZURE_DEVOPS_PROJECT)
+      AZURE_DEVOPS_PAT: $(AZURE_DEVOPS_PAT)
+      TRUSTLENS_TRIGGER: $(TRUSTLENS_TRIGGER)
+      EVIDENCE_MODE: $(EVIDENCE_MODE)
+      # Present only when evidence is enabled; the portalState step exists only then.
+      ${{ if eq(parameters.captureEvidence, true) }}:
+        PORTAL_STORAGE_STATE: $(portalState.secureFilePath)
+      REMEDIATION_EXPORT: $(REMEDIATION_EXPORT)
+      ADO_PUBLISH: $(ADO_PUBLISH)
+      ADO_DRY_RUN: $(ADO_DRY_RUN)
+      # Work-item type to create when live (default 'Issue', which exists in the
+      # Basic process but not necessarily Agile/Scrum/CMMI). Set the
+      # AZURE_DEVOPS_WORK_ITEM_TYPE pipeline variable if the target project's
+      # process lacks 'Issue'. An undefined variable is sanitized to empty and
+      # falls back to the code default (see src/config/envValue.ts), so this line
+      # is safe to pass unconditionally.
+      AZURE_DEVOPS_WORK_ITEM_TYPE: $(AZURE_DEVOPS_WORK_ITEM_TYPE)
+      # Optional AI enrichment (off unless AI_ENRICHMENT=true is set as a pipeline
+      # variable). Keyless auth: DefaultAzureCredential reuses the AzureCLI@2
+      # service-connection login, so the 'trustlens-azure' SP needs the
+      # 'Cognitive Services OpenAI User' role on the Azure OpenAI resource. Only
+      # AI_ENRICHMENT / ENDPOINT / DEPLOYMENT are passed through — api-version and
+      # reasoning effort use the code defaults, and NO api key is used (an
+      # undefined macro would otherwise inject the literal "$(VAR)" string). To use
+      # key auth or a custom api-version instead, add those env lines explicitly.
+      AI_ENRICHMENT: $(AI_ENRICHMENT)
+      AZURE_OPENAI_ENDPOINT: $(AZURE_OPENAI_ENDPOINT)
+      AZURE_OPENAI_DEPLOYMENT: $(AZURE_OPENAI_DEPLOYMENT)
+
+  - task: PublishPipelineArtifact@1
+    displayName: Publish compliance reports (human review surface)
+    condition: always()
+    inputs:
+      # Publishes the MASKED reports plus automation-summary.json. Repository
+      # policy explicitly permits uploading masked report packs as the human
+      # review surface (MASK_SENSITIVE defaults on; identifiers are masked and AI
+      # free-text is scrubbed). The portal session secure file and output/evidence
+      # PNGs are NOT under this path and are never published. See
+      # docs/11-security-compliance.md.
+      targetPath: output/reports
+      artifact: trustlens-reports
+
+  # Guarded evidence artifact (0010). Present in the compiled pipeline ONLY when
+  # captureEvidence is true. Publishes the MASKED portal screenshots as a SEPARATE,
+  # confidential artifact — and only when the run itself reported it masked them.
+  - ${{ if eq(parameters.captureEvidence, true) }}:
+    # Fail-closed gate: set evidencePublishable=true ONLY when
+    # automation-summary.json reports evidence.masked === true AND at least one
+    # screenshot exists. Any missing field, parse error, or unmasked run skips the
+    # publish with a loud warning, so an unmasked run can never publish images.
+    - script: |
+        node -e '
+          const fs = require("fs");
+          let ok = false;
+          try {
+            const s = JSON.parse(fs.readFileSync("output/reports/automation-summary.json", "utf8"));
+            const masked = !!(s && s.evidence && s.evidence.masked === true);
+            const dir = "output/evidence";
+            const hasPng = fs.existsSync(dir) && fs.readdirSync(dir).some(f => f.toLowerCase().endsWith(".png"));
+            ok = masked && hasPng;
+            if (!masked) console.log("evidence.masked is not true — refusing to publish evidence images.");
+            if (!hasPng) console.log("no output/evidence/*.png present — nothing to publish.");
+          } catch (e) {
+            console.log("evidence gate: could not read automation-summary.json: " + e.message);
+          }
+          if (!ok) console.log("##vso[task.logissue type=warning]Evidence artifact skipped (unmasked run or no screenshots).");
+          console.log("##vso[task.setvariable variable=evidencePublishable]" + (ok ? "true" : "false"));
+        '
+      displayName: Gate evidence publish (masked + present)
+      condition: always()
+
+    - task: PublishPipelineArtifact@1
+      displayName: Publish masked evidence (confidential)
+      condition: eq(variables['evidencePublishable'], 'true')
+      inputs:
+        # Separate, CONFIDENTIAL artifact of MASKED portal screenshots, published
+        # only when the gate above proves evidence.masked === true. Kept apart from
+        # trustlens-reports so report-only consumers are not forced to receive the
+        # most sensitive output. Scope build-artifact access accordingly. See
+        # docs/11-security-compliance.md.
+        targetPath: output/evidence
+        artifact: trustlens-evidence

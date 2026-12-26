@@ -1,0 +1,20 @@
+[
+  {
+    "id": "STG-TAG-001",
+    "description": "Must have an 'owner' tag",
+    "appliesToType": "microsoft.storage/storageAccounts",
+    "field": "tags.owner",
+    "operator": "exists",
+    "bladePath": "tags",
+    "uiLabel": "owner"
+  },
+  {
+    "id": "STG-TAG-002",
+    "description": "Must have an 'environment' tag",
+    "appliesToType": "microsoft.storage/storageAccounts",
+    "field": "tags.environment",
+    "operator": "exists",
+    "bladePath": "tags",
+    "uiLabel": "environment"
+  }
+]
