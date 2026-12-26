@@ -1,0 +1,1544 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TrustLens — validate on data, prove on pixels</title>
+  <meta name="description" content="A personal engineering knowledge-share: deterministic Azure configuration checks with Azure Resource Graph, masked Playwright evidence, and JSON/HTML/PDF reports.">
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #17201d;
+      --muted: #5e6b66;
+      --paper: #f6f7f2;
+      --surface: #ffffff;
+      --surface-soft: #edf1ea;
+      --line: #d8ded7;
+      --green: #173f32;
+      --green-soft: #dce9df;
+      --lime: #d9f25f;
+      --orange: #e66a3d;
+      --shadow: 0 18px 45px rgba(27, 49, 39, .09);
+      --radius-lg: 28px;
+      --radius-md: 18px;
+      --radius-sm: 10px;
+      --max: 1160px;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
+    body {
+      margin: 0;
+      background: var(--paper);
+      color: var(--ink);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      line-height: 1.6;
+    }
+
+    body::before {
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      background:
+        radial-gradient(circle at 85% 8%, rgba(217, 242, 95, .32), transparent 24rem),
+        linear-gradient(rgba(23, 63, 50, .035) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(23, 63, 50, .035) 1px, transparent 1px);
+      background-size: auto, 36px 36px, 36px 36px;
+      content: "";
+      pointer-events: none;
+    }
+
+    a {
+      color: inherit;
+      text-decoration-thickness: .08em;
+      text-underline-offset: .18em;
+    }
+
+    button,
+    input {
+      font: inherit;
+    }
+
+    img,
+    video {
+      display: block;
+      max-width: 100%;
+    }
+
+    .skip-link {
+      position: fixed;
+      top: .75rem;
+      left: .75rem;
+      z-index: 100;
+      padding: .65rem 1rem;
+      border-radius: .5rem;
+      background: var(--green);
+      color: #fff;
+      transform: translateY(-150%);
+    }
+
+    .skip-link:focus {
+      transform: translateY(0);
+    }
+
+    .shell {
+      width: min(calc(100% - 2rem), var(--max));
+      margin-inline: auto;
+    }
+
+    .site-header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      border-bottom: 1px solid rgba(216, 222, 215, .85);
+      background: rgba(246, 247, 242, .88);
+      backdrop-filter: blur(16px);
+    }
+
+    .nav {
+      display: flex;
+      min-height: 72px;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: .7rem;
+      color: var(--green);
+      font-weight: 800;
+      letter-spacing: -.03em;
+      text-decoration: none;
+    }
+
+    .brand-mark {
+      display: grid;
+      width: 34px;
+      height: 34px;
+      place-items: center;
+      border-radius: 11px 11px 11px 3px;
+      background: var(--green);
+      color: var(--lime);
+      font-size: .95rem;
+    }
+
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 1.35rem;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .nav-links a {
+      color: var(--muted);
+      font-size: .9rem;
+      font-weight: 650;
+      text-decoration: none;
+    }
+
+    .nav-links a:hover,
+    .nav-links a:focus-visible {
+      color: var(--green);
+    }
+
+    .button {
+      display: inline-flex;
+      min-height: 44px;
+      align-items: center;
+      justify-content: center;
+      gap: .55rem;
+      padding: .72rem 1rem;
+      border: 1px solid transparent;
+      border-radius: 999px;
+      background: var(--green);
+      color: #fff;
+      cursor: pointer;
+      font-weight: 750;
+      text-decoration: none;
+    }
+
+    .button:hover {
+      transform: translateY(-1px);
+    }
+
+    .button.secondary {
+      border-color: var(--line);
+      background: var(--surface);
+      color: var(--green);
+    }
+
+    .button.small {
+      min-height: 38px;
+      padding: .55rem .85rem;
+      font-size: .86rem;
+    }
+
+    .menu-button {
+      display: none;
+      width: 42px;
+      height: 42px;
+      border: 1px solid var(--line);
+      border-radius: 50%;
+      background: var(--surface);
+      color: var(--green);
+      cursor: pointer;
+    }
+
+    main {
+      overflow: hidden;
+    }
+
+    section {
+      padding-block: 5.5rem;
+      scroll-margin-top: 5rem;
+    }
+
+    .hero {
+      display: grid;
+      min-height: 760px;
+      align-items: center;
+      grid-template-columns: minmax(0, 1.05fr) minmax(340px, .95fr);
+      gap: clamp(2rem, 6vw, 5rem);
+      padding-block: clamp(4rem, 8vw, 7rem);
+    }
+
+    .eyebrow,
+    .section-kicker {
+      display: inline-flex;
+      align-items: center;
+      gap: .5rem;
+      margin: 0 0 1rem;
+      color: var(--green);
+      font-size: .76rem;
+      font-weight: 850;
+      letter-spacing: .13em;
+      text-transform: uppercase;
+    }
+
+    .eyebrow::before,
+    .section-kicker::before {
+      width: 22px;
+      height: 2px;
+      background: var(--orange);
+      content: "";
+    }
+
+    h1,
+    h2,
+    h3 {
+      margin: 0;
+      color: var(--green);
+      line-height: 1.08;
+      letter-spacing: -.045em;
+    }
+
+    h1 {
+      max-width: 760px;
+      font-size: clamp(2.4rem, 7vw, 6.2rem);
+      overflow-wrap: anywhere;
+    }
+
+    h1 span {
+      color: var(--orange);
+    }
+
+    h2 {
+      max-width: 760px;
+      font-size: clamp(2.1rem, 4.5vw, 4.1rem);
+    }
+
+    h3 {
+      font-size: 1.35rem;
+      letter-spacing: -.025em;
+    }
+
+    .hero-copy > p:not(.eyebrow) {
+      max-width: 680px;
+      margin: 1.5rem 0 0;
+      color: var(--muted);
+      font-size: clamp(1rem, 2vw, 1.18rem);
+    }
+
+    .hero-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: .75rem;
+      margin-top: 2rem;
+    }
+
+    .note {
+      max-width: 700px;
+      margin-top: 1.6rem;
+      padding: 1rem 1.1rem;
+      border-left: 3px solid var(--orange);
+      background: rgba(255, 255, 255, .55);
+      color: var(--muted);
+      font-size: .91rem;
+    }
+
+    .architecture-card {
+      position: relative;
+      padding: 1.3rem;
+      border: 1px solid rgba(23, 63, 50, .14);
+      border-radius: var(--radius-lg);
+      background: var(--green);
+      box-shadow: var(--shadow);
+      color: #fff;
+    }
+
+    .architecture-card::after {
+      position: absolute;
+      right: -28px;
+      bottom: -24px;
+      width: 86px;
+      height: 86px;
+      border-radius: 50%;
+      background: var(--lime);
+      content: "";
+      opacity: .9;
+    }
+
+    .arch-topline {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 1.2rem;
+      color: #cad8d1;
+      font-size: .75rem;
+      font-weight: 750;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+    }
+
+    .status-dot {
+      display: inline-block;
+      width: 7px;
+      height: 7px;
+      margin-right: .4rem;
+      border-radius: 50%;
+      background: var(--lime);
+      box-shadow: 0 0 0 4px rgba(217, 242, 95, .12);
+    }
+
+    .flow {
+      display: grid;
+      gap: .65rem;
+    }
+
+    .flow-row {
+      display: grid;
+      align-items: center;
+      grid-template-columns: 1fr auto 1fr;
+      gap: .65rem;
+    }
+
+    .flow-node {
+      min-height: 70px;
+      padding: .85rem;
+      border: 1px solid rgba(255, 255, 255, .13);
+      border-radius: var(--radius-sm);
+      background: rgba(255, 255, 255, .07);
+    }
+
+    .flow-node strong {
+      display: block;
+      color: #fff;
+      font-size: .9rem;
+    }
+
+    .flow-node span {
+      color: #c0d0c9;
+      font-size: .75rem;
+    }
+
+    .flow-arrow {
+      color: var(--lime);
+      font-size: 1.2rem;
+    }
+
+    .flow-wide {
+      flex-wrap: wrap;
+      gap: .25rem .75rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: .85rem;
+      border-radius: var(--radius-sm);
+      background: var(--lime);
+      color: var(--green);
+      font-weight: 800;
+    }
+
+    .flow-wide small {
+      font-weight: 650;
+    }
+
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 1px;
+      margin-top: 3rem;
+      border: 1px solid var(--line);
+      border-radius: var(--radius-md);
+      background: var(--line);
+      overflow: hidden;
+    }
+
+    .metric {
+      min-height: 150px;
+      padding: 1.35rem;
+      background: var(--surface);
+    }
+
+    .metric strong {
+      display: block;
+      color: var(--green);
+      font-size: 2rem;
+      letter-spacing: -.05em;
+    }
+
+    .metric span {
+      color: var(--muted);
+      font-size: .86rem;
+    }
+
+    .section-head {
+      display: grid;
+      align-items: end;
+      grid-template-columns: minmax(0, 1.2fr) minmax(260px, .8fr);
+      gap: 2rem;
+      margin-bottom: 2.5rem;
+    }
+
+    .section-head p:last-child {
+      margin: 0;
+      color: var(--muted);
+    }
+
+    .lesson-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 1rem;
+    }
+
+    details.lesson {
+      border: 1px solid var(--line);
+      border-radius: var(--radius-md);
+      background: var(--surface);
+      box-shadow: 0 8px 25px rgba(23, 63, 50, .035);
+      overflow: hidden;
+    }
+
+    details.lesson[open] {
+      border-color: rgba(23, 63, 50, .35);
+      box-shadow: var(--shadow);
+    }
+
+    details.lesson summary {
+      position: relative;
+      padding: 1.25rem 3.5rem 1.25rem 1.25rem;
+      cursor: pointer;
+      list-style: none;
+    }
+
+    details.lesson summary::-webkit-details-marker {
+      display: none;
+    }
+
+    details.lesson summary::after {
+      position: absolute;
+      top: 1.35rem;
+      right: 1.25rem;
+      color: var(--orange);
+      content: "+";
+      font-size: 1.5rem;
+      line-height: 1;
+    }
+
+    details.lesson[open] summary::after {
+      content: "−";
+    }
+
+    .lesson-number {
+      display: block;
+      margin-bottom: .35rem;
+      color: var(--orange);
+      font-size: .73rem;
+      font-weight: 850;
+      letter-spacing: .1em;
+      text-transform: uppercase;
+    }
+
+    .lesson-title {
+      color: var(--green);
+      font-size: 1.15rem;
+      font-weight: 800;
+      line-height: 1.3;
+    }
+
+    .lesson-body {
+      padding: 0 1.25rem 1.25rem;
+      color: var(--muted);
+    }
+
+    .lesson-body p {
+      margin: .3rem 0 1rem;
+    }
+
+    .source-link {
+      display: inline-flex;
+      align-items: center;
+      gap: .4rem;
+      color: var(--green);
+      font-size: .84rem;
+      font-weight: 750;
+    }
+
+    .decision-shell {
+      display: grid;
+      grid-template-columns: minmax(220px, .45fr) minmax(0, 1fr);
+      gap: 1.25rem;
+      padding: 1.25rem;
+      border-radius: var(--radius-lg);
+      background: var(--green);
+      color: #fff;
+      box-shadow: var(--shadow);
+    }
+
+    .decision-tabs {
+      display: grid;
+      align-content: start;
+      gap: .45rem;
+    }
+
+    .decision-tab {
+      width: 100%;
+      padding: .85rem 1rem;
+      border: 1px solid rgba(255, 255, 255, .13);
+      border-radius: var(--radius-sm);
+      background: transparent;
+      color: #c9d8d2;
+      cursor: pointer;
+      text-align: left;
+      font-weight: 700;
+    }
+
+    .decision-tab[aria-selected="true"] {
+      border-color: var(--lime);
+      background: var(--lime);
+      color: var(--green);
+    }
+
+    .decision-panel {
+      min-height: 300px;
+      padding: clamp(1rem, 3vw, 2rem);
+      border-radius: var(--radius-md);
+      background: #fff;
+      color: var(--ink);
+    }
+
+    .decision-panel[hidden] {
+      display: none;
+    }
+
+    .decision-panel h3 {
+      margin-bottom: .8rem;
+    }
+
+    .decision-panel ul {
+      margin: 1rem 0 0;
+      padding-left: 1.2rem;
+      color: var(--muted);
+    }
+
+    .callout {
+      display: grid;
+      grid-template-columns: auto 1fr;
+      gap: .8rem;
+      margin-top: 1.2rem;
+      padding: 1rem;
+      border: 1px solid var(--green-soft);
+      border-radius: var(--radius-sm);
+      background: var(--surface-soft);
+      color: var(--green);
+    }
+
+    .callout-icon {
+      font-weight: 900;
+    }
+
+    .lab {
+      display: grid;
+      grid-template-columns: minmax(0, 1.1fr) minmax(300px, .9fr);
+      gap: 1.25rem;
+      align-items: start;
+    }
+
+    .lab-card,
+    .progress-card {
+      padding: 1.4rem;
+      border: 1px solid var(--line);
+      border-radius: var(--radius-md);
+      background: var(--surface);
+    }
+
+    .scenario-list {
+      display: grid;
+      gap: .7rem;
+      margin-top: 1.2rem;
+    }
+
+    .scenario {
+      display: grid;
+      grid-template-columns: auto 1fr;
+      gap: .8rem;
+      align-items: start;
+      padding: .9rem;
+      border: 1px solid var(--line);
+      border-radius: var(--radius-sm);
+      background: #fbfcf9;
+    }
+
+    .scenario input {
+      width: 20px;
+      height: 20px;
+      margin-top: .15rem;
+      accent-color: var(--green);
+    }
+
+    .scenario strong {
+      display: block;
+      color: var(--green);
+      font-size: .92rem;
+    }
+
+    .scenario small {
+      color: var(--muted);
+    }
+
+    .progress-track {
+      height: 10px;
+      margin: 1rem 0 .55rem;
+      border-radius: 999px;
+      background: var(--surface-soft);
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      width: 0;
+      height: 100%;
+      border-radius: inherit;
+      background: linear-gradient(90deg, var(--green), var(--orange));
+      transition: width .25s ease;
+    }
+
+    .progress-label {
+      color: var(--muted);
+      font-size: .85rem;
+    }
+
+    .video-frame {
+      margin-top: 1.2rem;
+      border-radius: var(--radius-md);
+      background: #0e1713;
+      overflow: hidden;
+      box-shadow: var(--shadow);
+    }
+
+    video {
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      background: #0e1713;
+    }
+
+    .evaluation {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 1rem;
+    }
+
+    .evaluation-card {
+      min-height: 260px;
+      padding: 1.35rem;
+      border: 1px solid var(--line);
+      border-radius: var(--radius-md);
+      background: var(--surface);
+    }
+
+    .evaluation-card .layer {
+      display: inline-block;
+      margin-bottom: 1.2rem;
+      padding: .28rem .6rem;
+      border-radius: 999px;
+      background: var(--green-soft);
+      color: var(--green);
+      font-size: .72rem;
+      font-weight: 850;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+    }
+
+    .evaluation-card p {
+      color: var(--muted);
+    }
+
+    .evaluation-card dl {
+      display: grid;
+      grid-template-columns: auto 1fr;
+      gap: .35rem .7rem;
+      margin: 1rem 0 0;
+      font-size: .86rem;
+    }
+
+    .evaluation-card dt {
+      color: var(--green);
+      font-weight: 800;
+    }
+
+    .evaluation-card dd {
+      margin: 0;
+      color: var(--muted);
+    }
+
+    .references {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: .8rem;
+    }
+
+    .reference {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      padding: 1rem 1.1rem;
+      border-top: 1px solid var(--line);
+      color: var(--green);
+      text-decoration: none;
+    }
+
+    .reference:hover {
+      border-color: var(--orange);
+    }
+
+    .reference span:first-child {
+      font-weight: 750;
+    }
+
+    .reference small {
+      display: block;
+      color: var(--muted);
+      font-weight: 500;
+    }
+
+    .reference-arrow {
+      color: var(--orange);
+    }
+
+    .footer {
+      padding: 2rem 0 3rem;
+      border-top: 1px solid var(--line);
+      color: var(--muted);
+      font-size: .85rem;
+    }
+
+    .footer-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+    }
+
+    :focus-visible {
+      outline: 3px solid var(--orange);
+      outline-offset: 3px;
+    }
+
+    @media (max-width: 900px) {
+      .hero {
+        min-height: auto;
+        grid-template-columns: 1fr;
+      }
+
+      .section-head,
+      .lab {
+        grid-template-columns: 1fr;
+      }
+
+      .metrics {
+        grid-template-columns: repeat(2, 1fr);
+      }
+
+      .evaluation {
+        grid-template-columns: 1fr;
+      }
+
+      .evaluation-card {
+        min-height: 0;
+      }
+    }
+
+    @media (max-width: 680px) {
+      .shell {
+        width: min(calc(100% - 1.2rem), var(--max));
+      }
+
+      .menu-button {
+        display: grid;
+        place-items: center;
+      }
+
+      .nav-links {
+        position: absolute;
+        top: 72px;
+        right: .6rem;
+        left: .6rem;
+        display: none;
+        padding: 1rem;
+        border: 1px solid var(--line);
+        border-radius: var(--radius-md);
+        background: var(--surface);
+        box-shadow: var(--shadow);
+      }
+
+      .nav-links.is-open {
+        display: grid;
+      }
+
+      section {
+        padding-block: 4rem;
+      }
+
+      .hero {
+        padding-top: 3.25rem;
+      }
+
+      .flow-row {
+        grid-template-columns: 1fr;
+      }
+
+      .flow-arrow {
+        display: none;
+      }
+
+      .metrics,
+      .lesson-grid,
+      .references {
+        grid-template-columns: 1fr;
+      }
+
+      .decision-shell {
+        grid-template-columns: 1fr;
+      }
+
+      .decision-tabs {
+        grid-template-columns: repeat(2, 1fr);
+      }
+
+      .footer-inner {
+        align-items: flex-start;
+        flex-direction: column;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      html {
+        scroll-behavior: auto;
+      }
+
+      *,
+      *::before,
+      *::after {
+        scroll-behavior: auto !important;
+        transition-duration: .01ms !important;
+      }
+    }
+  
+    .chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: .5rem;
+      margin-bottom: 1.4rem;
+    }
+
+    .chip {
+      min-height: 44px;
+      padding: .5rem 1rem;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: var(--surface);
+      color: var(--green);
+      cursor: pointer;
+      font-weight: 750;
+    }
+
+    .chip[aria-pressed="true"] {
+      border-color: var(--green);
+      background: var(--green);
+      color: #fff;
+    }
+
+    .decision-tab {
+      min-height: 44px;
+    }
+
+    .bars-card {
+      padding: 1.4rem;
+      border: 1px solid var(--line);
+      border-radius: var(--radius-md);
+      background: var(--surface);
+    }
+
+    .bars {
+      display: grid;
+      gap: .6rem;
+    }
+
+    .bars .row {
+      display: grid;
+      grid-template-columns: 11rem 1fr;
+      gap: .8rem;
+      align-items: center;
+    }
+
+    .bars .row-label {
+      color: var(--green);
+      font-size: .88rem;
+      font-weight: 750;
+    }
+
+    .bars .row-label small {
+      display: block;
+      color: var(--muted);
+      font-weight: 500;
+    }
+
+    .track {
+      height: 1.6rem;
+      border-radius: 999px;
+      background: var(--surface-soft);
+      overflow: hidden;
+    }
+
+    .fill {
+      display: flex;
+      min-width: 3.2rem;
+      height: 100%;
+      align-items: center;
+      justify-content: flex-end;
+      padding-right: .6rem;
+      border-radius: inherit;
+      color: #fff;
+      font-size: .8rem;
+      font-weight: 800;
+      transition: width .25s ease;
+    }
+
+    .fill.x {
+      background: var(--green);
+    }
+
+    .fill.t {
+      background: var(--orange);
+      color: #1d120d;
+    }
+
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 1rem;
+      margin: 1.2rem 0 0;
+      padding: 0;
+      color: var(--muted);
+      font-size: .85rem;
+      list-style: none;
+    }
+
+    .legend li::before {
+      display: inline-block;
+      width: .7rem;
+      height: .7rem;
+      margin-right: .4rem;
+      border-radius: 50%;
+      background: var(--green);
+      content: "";
+    }
+
+    .legend li.t::before {
+      background: var(--orange);
+    }
+
+    .bars-summary {
+      margin: 1rem 0 0;
+      color: var(--muted);
+      font-size: .9rem;
+    }
+
+    .tablewrap {
+      margin-top: 1.2rem;
+      overflow-x: auto;
+    }
+
+    .tablewrap summary {
+      min-height: 44px;
+      padding-block: .6rem;
+      color: var(--green);
+      cursor: pointer;
+      font-weight: 750;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: .88rem;
+    }
+
+    caption {
+      padding-bottom: .5rem;
+      color: var(--muted);
+      text-align: left;
+    }
+
+    th,
+    td {
+      padding: .55rem .7rem;
+      border-bottom: 1px solid var(--line);
+      text-align: left;
+    }
+
+    th {
+      color: var(--green);
+    }
+
+    code {
+      padding: .05rem .3rem;
+      border-radius: 6px;
+      background: var(--surface-soft);
+      color: var(--green);
+      font-size: .88em;
+      overflow-wrap: anywhere;
+    }
+
+    .lesson-body label {
+      display: inline-flex;
+      min-height: 44px;
+      align-items: center;
+      gap: .55rem;
+      margin-left: 1rem;
+      color: var(--green);
+      font-size: .86rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .lesson-body input {
+      width: 20px;
+      height: 20px;
+      accent-color: var(--green);
+    }
+
+    .progress-card {
+      margin-bottom: 1.25rem;
+    }
+
+    .progress-card h3 {
+      font-size: 1.05rem;
+    }
+
+    @media (max-width: 680px) {
+      .bars .row {
+        grid-template-columns: 1fr;
+        gap: .25rem;
+      }
+
+      .lesson-body label {
+        margin-left: 0;
+      }
+    }
+  </style>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="site-header">
+    <nav class="shell nav" aria-label="Primary">
+      <a class="brand" href="#top" aria-label="TrustLens home">
+        <span class="brand-mark" aria-hidden="true">TL</span>
+        <span>TrustLens</span>
+      </a>
+      <button class="menu-button" type="button" aria-expanded="false" aria-controls="nav-links" aria-label="Open navigation menu">☰</button>
+      <ul class="nav-links" id="nav-links">
+        <li><a href="#decisions">Decisions</a></li>
+        <li><a href="#tests">Tests</a></li>
+        <li><a href="#lessons">Lessons</a></li>
+        <li><a href="#demo">Demo</a></li>
+        <li><a href="#references">References</a></li>
+        <li><a class="button small" href="https://github.com/anbhandari-msft/trustlens-showcase">View repository ↗</a></li>
+      </ul>
+    </nav>
+  </header>
+
+  <main id="main">
+    <div class="shell" id="top">
+      <section class="hero" aria-labelledby="hero-title">
+        <div class="hero-copy">
+          <p class="eyebrow">Personal engineering knowledge-share</p>
+          <h1 id="hero-title">Validate on data, <span>prove on pixels.</span></h1>
+          <p>TrustLens checks Azure resource configuration with Azure Resource Graph and declarative JSON rules, then uses Playwright to capture masked Azure Portal screenshots as evidence and writes JSON, HTML and PDF reports. This page shares what I built, the decisions behind it, and what I learned.</p>
+          <div class="hero-actions">
+            <a class="button" href="#decisions">Explore the decisions</a>
+            <a class="button secondary" href="https://github.com/anbhandari-msft/trustlens-showcase">View repository ↗</a>
+          </div>
+          <p class="note"><strong>Scope:</strong> a personal learning project. It is not an official Microsoft product, not a HITRUST certification tool, and not a complete compliance solution. The architecture on this page reflects my own engineering experience, not a reference architecture.</p>
+        </div>
+
+        <div class="architecture-card" role="img" aria-label="Pipeline: Azure Resource Graph discovery feeds a deterministic rule engine. Failing findings get masked Playwright portal evidence. Results are written as JSON, HTML and PDF reports. Optional AI explanations, remediation export and Azure DevOps work items run afterwards and never change a verdict.">
+          <div class="arch-topline">
+            <span><span class="status-dot" aria-hidden="true"></span>TrustLens pipeline</span>
+            <span>Deterministic core</span>
+          </div>
+          <div class="flow">
+            <div class="flow-row">
+              <div class="flow-node"><strong>Resource Graph</strong><span>One paginated KQL query per resource type</span></div>
+              <span class="flow-arrow" aria-hidden="true">→</span>
+              <div class="flow-node"><strong>Rule engine</strong><span>20 declarative JSON rules</span></div>
+            </div>
+            <div class="flow-row">
+              <div class="flow-node"><strong>Playwright evidence</strong><span>Deep link → mask in-page → annotate</span></div>
+              <span class="flow-arrow" aria-hidden="true">→</span>
+              <div class="flow-node"><strong>Reports</strong><span>JSON · HTML · PDF</span></div>
+            </div>
+            <div class="flow-wide">
+              <span>Optional: AI draft · remediation · Azure DevOps</span>
+              <small>Never changes a verdict</small>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <div class="metrics" aria-label="Repository figures">
+        <div class="metric"><strong>20</strong><span>declarative rules in 7 <code>rules/*.rule.json</code> files</span></div>
+        <div class="metric"><strong>4</strong><span>resource types: Storage, Key Vault, NSG, Azure Firewall</span></div>
+        <div class="metric"><strong>170</strong><span>Playwright tests: 169 run offline in CI, 1 live Azure test skipped without credentials</span></div>
+        <div class="metric"><strong>4</strong><span>accepted architecture decision records</span></div>
+      </div>
+    </div>
+
+    <section id="decisions" aria-labelledby="decisions-title">
+      <div class="shell">
+        <div class="section-head">
+          <div>
+            <p class="section-kicker">Architecture decisions</p>
+            <h2 id="decisions-title">Five choices that shaped the pipeline</h2>
+          </div>
+          <p>Each tab summarises a decision recorded in the repository. Use the arrow keys to move between tabs.</p>
+        </div>
+
+        <div class="decision-shell">
+          <div class="decision-tabs" role="tablist" aria-label="Architecture decisions" aria-orientation="vertical">
+            <button class="decision-tab" type="button" role="tab" id="tab-1" aria-controls="panel-1" aria-selected="true">Data decides</button>
+            <button class="decision-tab" type="button" role="tab" id="tab-2" aria-controls="panel-2" aria-selected="false" tabindex="-1">Deep links</button>
+            <button class="decision-tab" type="button" role="tab" id="tab-3" aria-controls="panel-3" aria-selected="false" tabindex="-1">Evidence on failures</button>
+            <button class="decision-tab" type="button" role="tab" id="tab-4" aria-controls="panel-4" aria-selected="false" tabindex="-1">SDK fallback</button>
+            <button class="decision-tab" type="button" role="tab" id="tab-5" aria-controls="panel-5" aria-selected="false" tabindex="-1">AI explains only</button>
+          </div>
+
+          <div class="decision-panel" role="tabpanel" id="panel-1" aria-labelledby="tab-1" tabindex="0">
+            <h3>Azure Resource Graph decides; Playwright proves</h3>
+            <p>I compared three approaches: reading values from the portal DOM, calling per-resource SDKs, and querying Resource Graph with Playwright used only for screenshots. I chose the third.</p>
+            <ul>
+              <li>Scraping the portal DOM ties every verdict to UI markup that can change at any time.</li>
+              <li>Per-resource SDK calls scale poorly and run into throttling.</li>
+              <li>Resource Graph returns authoritative properties in one paginated query, so verdicts are fast and repeatable.</li>
+            </ul>
+            <div class="callout"><span class="callout-icon" aria-hidden="true">i</span><span>Portal UI state never decides pass or fail. <a href="https://github.com/anbhandari-msft/trustlens-showcase/blob/main/docs/adr/ADR-0001-arg-plus-playwright.md">Read ADR-0001</a></span></div>
+          </div>
+
+          <div class="decision-panel" role="tabpanel" id="panel-2" aria-labelledby="tab-2" tabindex="0" hidden>
+            <h3>Open portal blades with deep links</h3>
+            <p>Evidence capture opens each blade with a URL built from the tenant, resource ID and blade path, instead of clicking through portal search.</p>
+            <ul>
+              <li>Fewer navigation steps means fewer places for a capture to break.</li>
+              <li>Each rule declares its <code>bladePath</code> and <code>uiLabel</code>, so the evidence stays data-driven.</li>
+            </ul>
+            <div class="callout"><span class="callout-icon" aria-hidden="true">i</span><span><a href="https://github.com/anbhandari-msft/trustlens-showcase/blob/main/docs/adr/ADR-0002-deep-link-navigation.md">Read ADR-0002</a></span></div>
+          </div>
+
+          <div class="decision-panel" role="tabpanel" id="panel-3" aria-labelledby="tab-3" tabindex="0" hidden>
+            <h3>Capture evidence for failures by default</h3>
+            <p>Browser work is the slowest stage, so <code>EVIDENCE_MODE=failures</code> is the default. <code>all</code> and <code>none</code> are available when a run needs them.</p>
+            <ul>
+              <li>Discovery and validation stay cheap; screenshots are spent where reviewers need them.</li>
+              <li>Captures run through a bounded worker pool (<code>p-limit</code>).</li>
+            </ul>
+            <div class="callout"><span class="callout-icon" aria-hidden="true">!</span><span>The repository records no performance benchmarks, so this page makes no throughput claims. <a href="https://github.com/anbhandari-msft/trustlens-showcase/blob/main/docs/adr/ADR-0003-evidence-on-failures-only.md">Read ADR-0003</a></span></div>
+          </div>
+
+          <div class="decision-panel" role="tabpanel" id="panel-4" aria-labelledby="tab-4" tabindex="0" hidden>
+            <h3>SDK fallback only when Resource Graph lacks a property</h3>
+            <p>Resource Graph is the default path. A per-type SDK adapter under <code>src/validation/fallbacks/</code> is added only when a required property is demonstrably unavailable there.</p>
+            <ul>
+              <li>Extra Azure SDK packages are not default dependencies.</li>
+              <li>The rule engine stays unaware of where a property came from.</li>
+            </ul>
+            <div class="callout"><span class="callout-icon" aria-hidden="true">i</span><span><a href="https://github.com/anbhandari-msft/trustlens-showcase/blob/main/docs/adr/ADR-0004-sdk-fallback-adapters.md">Read ADR-0004</a></span></div>
+          </div>
+
+          <div class="decision-panel" role="tabpanel" id="panel-5" aria-labelledby="tab-5" tabindex="0" hidden>
+            <h3>AI may explain a finding, never decide it</h3>
+            <p>Optional Azure OpenAI enrichment is off by default. It receives masked, minimised finding data and returns JSON that is validated before use.</p>
+            <ul>
+              <li>Responses containing verdict-like keys such as <code>status</code>, <code>expected</code>, <code>actual</code> or <code>verdict</code> are rejected.</li>
+              <li>Output is labelled: <em>AI-generated draft. Verify accuracy and applicability before acting.</em></li>
+              <li>If enrichment fails, the deterministic report is still written.</li>
+            </ul>
+            <div class="callout"><span class="callout-icon" aria-hidden="true">!</span><span>See <a href="https://github.com/anbhandari-msft/trustlens-showcase/blob/main/src/ai/validateAiOutput.ts">src/ai/validateAiOutput.ts</a></span></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="tests" aria-labelledby="tests-title">
+      <div class="shell">
+        <div class="section-head">
+          <div>
+            <p class="section-kicker">Test coverage</p>
+            <h2 id="tests-title">Where the 170 tests sit</h2>
+          </div>
+          <p>Counts come from <code>npx playwright test --list</code>. Green marks the deterministic core; orange marks optional downstream stages.</p>
+        </div>
+
+        <div class="bars-card">
+          <div class="chips" role="group" aria-label="Filter test layers">
+            <button class="chip" type="button" data-filter="all" aria-pressed="true">All layers</button>
+            <button class="chip" type="button" data-filter="core" aria-pressed="false">Deterministic core</button>
+            <button class="chip" type="button" data-filter="optional" aria-pressed="false">Optional downstream</button>
+          </div>
+          <div class="bars" id="bars" aria-live="polite"></div>
+          <p class="bars-summary" id="bars-summary" aria-live="polite"></p>
+          <ul class="legend">
+            <li>Deterministic core</li>
+            <li class="t">Optional downstream</li>
+          </ul>
+          <details class="tablewrap">
+            <summary>Show data table</summary>
+            <table>
+              <caption>Playwright tests per layer</caption>
+              <thead><tr><th scope="col">Layer</th><th scope="col">Group</th><th scope="col">Tests</th><th scope="col">Spec files</th></tr></thead>
+              <tbody id="bars-table"></tbody>
+            </table>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <section id="evaluation" aria-labelledby="evaluation-title">
+      <div class="shell">
+        <div class="section-head">
+          <div>
+            <p class="section-kicker">How it is validated</p>
+            <h2 id="evaluation-title">Three kinds of test, one runner</h2>
+          </div>
+          <p>All specs use the Playwright test runner. Only the live test needs Azure access.</p>
+        </div>
+        <div class="evaluation">
+          <article class="evaluation-card">
+            <span class="layer">Offline · Node</span>
+            <h3>Unit specs</h3>
+            <p>Rule operators, KQL building, masking, reporting, AI validation, remediation and Azure DevOps payloads, with synthetic data and mocked HTTP.</p>
+            <dl><dt>Tests</dt><dd>166</dd><dt>Needs</dt><dd>Node.js only</dd></dl>
+          </article>
+          <article class="evaluation-card">
+            <span class="layer">Offline · Chromium</span>
+            <h3>Browser specs</h3>
+            <p>Real Chromium pages built from synthetic HTML: in-page masking across inputs and iframes, annotated PNG capture, and HTML report rendering to PDF.</p>
+            <dl><dt>Tests</dt><dd>3</dd><dt>Needs</dt><dd>Playwright Chromium</dd></dl>
+          </article>
+          <article class="evaluation-card">
+            <span class="layer">Live · Azure</span>
+            <h3>Data-path test</h3>
+            <p>Runs the real Resource Graph query and rules against your own subscription. It is skipped when Azure settings are absent, so public CI does not run it.</p>
+            <dl><dt>Tests</dt><dd>1</dd><dt>Needs</dt><dd><code>az login</code> and <code>.env</code></dd></dl>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section id="lessons" aria-labelledby="lessons-title">
+      <div class="shell">
+        <div class="section-head">
+          <div>
+            <p class="section-kicker">Lessons learned</p>
+            <h2 id="lessons-title">What building it taught me</h2>
+          </div>
+          <p>Open a lesson for the detail and its source file. Mark lessons as read to track your progress in this browser.</p>
+        </div>
+        <div class="progress-card">
+          <h3>Your reading progress</h3>
+          <div class="progress-track" role="progressbar" aria-label="Lessons read" aria-valuemin="0" aria-valuemax="6" aria-valuenow="0" id="progress">
+            <div class="progress-fill" id="progress-fill"></div>
+          </div>
+          <p class="progress-label" id="progress-label" aria-live="polite">0 of 6 lessons read</p>
+        </div>
+        <div class="lesson-grid" id="lesson-grid"></div>
+      </div>
+    </section>
+
+    <section id="demo" aria-labelledby="demo-title">
+      <div class="shell">
+        <div class="section-head">
+          <div>
+            <p class="section-kicker">Demo</p>
+            <h2 id="demo-title">See a run end to end</h2>
+          </div>
+          <p>A recorded walkthrough of a run, from discovery to reports. Identifiers in the recording are masked or blurred.</p>
+        </div>
+        <div class="video-frame">
+          <video controls preload="metadata" aria-label="TrustLens demo walkthrough">
+            <source src="demo/TrustlensShowcase.mp4" type="video/mp4">
+            Your browser cannot play this video. <a href="https://github.com/anbhandari-msft/trustlens-showcase/blob/main/demo/TrustlensShowcase.mp4">Open it on GitHub</a>.
+          </video>
+        </div>
+        <p class="progress-label">Video not loading? <a href="https://github.com/anbhandari-msft/trustlens-showcase/blob/main/demo/TrustlensShowcase.mp4">Open the demo on GitHub</a>.</p>
+      </div>
+    </section>
+
+    <section id="references" aria-labelledby="references-title">
+      <div class="shell">
+        <div class="section-head">
+          <div>
+            <p class="section-kicker">References</p>
+            <h2 id="references-title">Sources and further reading</h2>
+          </div>
+          <p>Repository files first, then official documentation for the technologies the project actually uses.</p>
+        </div>
+        <div class="references">
+          <a class="reference" href="https://github.com/anbhandari-msft/trustlens-showcase/blob/main/README.md"><span>README<small>Setup, commands and outputs</small></span><span class="reference-arrow" aria-hidden="true">↗</span></a>
+          <a class="reference" href="https://github.com/anbhandari-msft/trustlens-showcase/blob/main/docs/01-architecture-decision.md"><span>Architecture decision<small>Approach comparison</small></span><span class="reference-arrow" aria-hidden="true">↗</span></a>
+          <a class="reference" href="https://github.com/anbhandari-msft/trustlens-showcase/blob/main/docs/05-rule-authoring-guide.md"><span>Rule authoring guide<small>How declarative rules are written</small></span><span class="reference-arrow" aria-hidden="true">↗</span></a>
+          <a class="reference" href="https://github.com/anbhandari-msft/trustlens-showcase/blob/main/docs/11-security-compliance.md"><span>Security and data handling<small>Masking, AI and export boundaries</small></span><span class="reference-arrow" aria-hidden="true">↗</span></a>
+          <a class="reference" href="https://learn.microsoft.com/en-us/azure/governance/resource-graph/overview"><span>Azure Resource Graph overview<small>Microsoft Learn</small></span><span class="reference-arrow" aria-hidden="true">↗</span></a>
+          <a class="reference" href="https://learn.microsoft.com/en-us/azure/governance/resource-graph/concepts/work-with-data"><span>Working with large Resource Graph data sets<small>Microsoft Learn · pagination</small></span><span class="reference-arrow" aria-hidden="true">↗</span></a>
+          <a class="reference" href="https://learn.microsoft.com/en-us/javascript/api/overview/azure/identity-readme"><span>Azure Identity client library for JavaScript<small>Microsoft Learn · DefaultAzureCredential</small></span><span class="reference-arrow" aria-hidden="true">↗</span></a>
+          <a class="reference" href="https://learn.microsoft.com/en-us/azure/role-based-access-control/built-in-roles"><span>Azure built-in roles<small>Microsoft Learn · Reader role</small></span><span class="reference-arrow" aria-hidden="true">↗</span></a>
+          <a class="reference" href="https://playwright.dev/docs/auth"><span>Playwright authentication<small>Reusing storage state</small></span><span class="reference-arrow" aria-hidden="true">↗</span></a>
+          <a class="reference" href="https://playwright.dev/docs/screenshots"><span>Playwright screenshots<small>Evidence capture</small></span><span class="reference-arrow" aria-hidden="true">↗</span></a>
+          <a class="reference" href="https://playwright.dev/docs/api/class-page#page-pdf"><span>Playwright page.pdf()<small>HTML report to PDF</small></span><span class="reference-arrow" aria-hidden="true">↗</span></a>
+          <a class="reference" href="https://learn.microsoft.com/en-us/azure/ai-foundry/openai/how-to/json-mode"><span>Azure OpenAI JSON mode<small>Microsoft Learn · optional AI enrichment</small></span><span class="reference-arrow" aria-hidden="true">↗</span></a>
+          <a class="reference" href="https://learn.microsoft.com/en-us/rest/api/azure/devops/wit/work-items/create"><span>Azure DevOps Work Items – Create<small>Microsoft Learn · REST API</small></span><span class="reference-arrow" aria-hidden="true">↗</span></a>
+          <a class="reference" href="https://owasp.org/www-community/attacks/CSV_Injection"><span>CSV injection<small>OWASP · remediation CSV guard</small></span><span class="reference-arrow" aria-hidden="true">↗</span></a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="shell footer-inner">
+      <span>TrustLens · personal learning project · MIT licence</span>
+      <a href="https://github.com/anbhandari-msft/trustlens-showcase">Source on GitHub ↗</a>
+    </div>
+  </footer>
+
+  <script>
+    (function () {
+      var REPO = 'https://github.com/anbhandari-msft/trustlens-showcase/blob/main/';
+
+      var menuButton = document.querySelector('.menu-button');
+      var navLinks = document.getElementById('nav-links');
+      function setMenu(open) {
+        navLinks.classList.toggle('is-open', open);
+        menuButton.setAttribute('aria-expanded', String(open));
+        menuButton.setAttribute('aria-label', open ? 'Close navigation menu' : 'Open navigation menu');
+      }
+      menuButton.addEventListener('click', function () {
+        setMenu(menuButton.getAttribute('aria-expanded') !== 'true');
+      });
+      navLinks.addEventListener('click', function (e) {
+        if (e.target.closest('a')) setMenu(false);
+      });
+      document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape' && menuButton.getAttribute('aria-expanded') === 'true') {
+          setMenu(false);
+          menuButton.focus();
+        }
+      });
+
+      var tabs = Array.prototype.slice.call(document.querySelectorAll('[role="tab"]'));
+      function selectTab(tab) {
+        tabs.forEach(function (t) {
+          var selected = t === tab;
+          t.setAttribute('aria-selected', String(selected));
+          t.tabIndex = selected ? 0 : -1;
+          document.getElementById(t.getAttribute('aria-controls')).hidden = !selected;
+        });
+        tab.focus();
+      }
+      tabs.forEach(function (tab, i) {
+        tab.addEventListener('click', function () { selectTab(tab); });
+        tab.addEventListener('keydown', function (e) {
+          var next = null;
+          if (e.key === 'ArrowDown' || e.key === 'ArrowRight') next = tabs[(i + 1) % tabs.length];
+          else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') next = tabs[(i - 1 + tabs.length) % tabs.length];
+          else if (e.key === 'Home') next = tabs[0];
+          else if (e.key === 'End') next = tabs[tabs.length - 1];
+          if (next) {
+            e.preventDefault();
+            selectTab(next);
+          }
+        });
+      });
+
+      var layers = [
+        { name: 'Discovery', files: 'queries, discoverResources', tests: 26, group: 'core' },
+        { name: 'Rules & validation', files: 'operators, keyVaultRules, validateResource', tests: 23, group: 'core' },
+        { name: 'Evidence', files: 'mask, evidenceOutcome, evidence.browser', tests: 16, group: 'core' },
+        { name: 'Portal sign-in', files: 'signin', tests: 4, group: 'core' },
+        { name: 'Reporting', files: 'htmlReporter, report.browser', tests: 10, group: 'core' },
+        { name: 'Orchestration & config', files: 'automationRunSummary, envMacroSanitize', tests: 12, group: 'core' },
+        { name: 'Live data path', files: 'compliance', tests: 1, group: 'core' },
+        { name: 'AI enrichment', files: 'aiClient, aiEnrichFindings, aiPromptInput, aiValidateOutput', tests: 29, group: 'optional' },
+        { name: 'Remediation', files: 'remediationBuild, remediationExport', tests: 18, group: 'optional' },
+        { name: 'Azure DevOps', files: 'devopsPublish, devopsPayload, devopsClient', tests: 31, group: 'optional' }
+      ];
+      var groupLabel = { core: 'Deterministic core', optional: 'Optional downstream' };
+      var max = Math.max.apply(null, layers.map(function (l) { return l.tests; }));
+      var bars = document.getElementById('bars');
+      var summary = document.getElementById('bars-summary');
+      var table = document.getElementById('bars-table');
+      var chips = Array.prototype.slice.call(document.querySelectorAll('.chip'));
+
+      function el(tag, cls, text) {
+        var node = document.createElement(tag);
+        if (cls) node.className = cls;
+        if (text !== undefined) node.textContent = text;
+        return node;
+      }
+
+      layers.forEach(function (l) {
+        var tr = document.createElement('tr');
+        [l.name, groupLabel[l.group], String(l.tests), l.files].forEach(function (v) { tr.appendChild(el('td', '', v)); });
+        table.appendChild(tr);
+      });
+
+      function render(filter) {
+        bars.textContent = '';
+        var shown = layers.filter(function (l) { return filter === 'all' || l.group === filter; });
+        shown.forEach(function (l) {
+          var row = el('div', 'row');
+          var label = el('div', 'row-label', l.name);
+          label.appendChild(el('small', '', groupLabel[l.group]));
+          var track = el('div', 'track');
+          var fill = el('div', 'fill ' + (l.group === 'core' ? 'x' : 't'), String(l.tests));
+          fill.style.width = (l.tests / max * 100) + '%';
+          fill.setAttribute('aria-hidden', 'true');
+          track.appendChild(fill);
+          track.setAttribute('role', 'img');
+          track.setAttribute('aria-label', l.name + ': ' + l.tests + ' tests');
+          row.appendChild(label);
+          row.appendChild(track);
+          bars.appendChild(row);
+        });
+        var total = shown.reduce(function (s, l) { return s + l.tests; }, 0);
+        var name = filter === 'all' ? 'All layers' : groupLabel[filter];
+        summary.textContent = name + ': ' + total + ' tests across ' + shown.length + ' layers.';
+      }
+
+      chips.forEach(function (chip) {
+        chip.addEventListener('click', function () {
+          chips.forEach(function (c) { c.setAttribute('aria-pressed', String(c === chip)); });
+          render(chip.getAttribute('data-filter'));
+        });
+      });
+      render('all');
+
+      var lessons = [
+        {
+          title: 'The portal DOM is evidence, not a source of truth',
+          body: 'Reading compliance values from portal markup would tie verdicts to UI changes. Resource Graph supplies the values; rules in plain JSON decide; screenshots only show a reviewer what the data already said.',
+          file: 'docs/adr/ADR-0001-arg-plus-playwright.md'
+        },
+        {
+          title: 'An expired session must fail loudly',
+          body: 'One cheap sign-in probe runs before any capture. If the session is dead, every finding records a clear evidence error instead of a screenshot of a login page. A mid-run login bounce gets exactly one retry on a fresh context.',
+          file: 'src/orchestrator/runCompliance.ts'
+        },
+        {
+          title: 'Mask inside the page, including inputs and iframes',
+          body: 'GUIDs and emails are replaced in the live DOM of every frame before the screenshot, so the image matches the masked report. Input values are set through the DOM property, not just the attribute, and masking never throws, so it cannot cost the evidence.',
+          file: 'src/evidence/redactDom.ts'
+        },
+        {
+          title: 'Treat AI output as an untrusted draft',
+          body: 'The model sees masked, minimised findings encoded as JSON, so resource names cannot act as instructions. Its response is validated against a strict shape, rejected if it contains verdict-like keys, and labelled as a draft that needs human verification.',
+          file: 'src/ai/validateAiOutput.ts'
+        },
+        {
+          title: 'Every untrusted name needs an output-specific guard',
+          body: 'Resource selectors containing quotes are rejected before they reach KQL; HTML reports escape every value; the remediation CSV neutralises cells that start with =, +, -, @, tab or carriage return.',
+          file: 'src/remediation/remediationExporter.ts'
+        },
+        {
+          title: 'Downstream failure must not erase the report',
+          body: 'Evidence, AI and Azure DevOps stages run after the deterministic report exists. Azure DevOps publishing is a dry run by default, uses separate write credentials, and is idempotent through a candidate-id tag, so a rerun does not duplicate work items.',
+          file: 'src/devops/publishRemediation.ts'
+        }
+      ];
+      var STORE = 'trustlens-showcase-lessons-read';
+      var read = {};
+      try { read = JSON.parse(localStorage.getItem(STORE) || '{}') || {}; } catch (e) { read = {}; }
+      function save() {
+        try { localStorage.setItem(STORE, JSON.stringify(read)); } catch (e) { /* storage unavailable */ }
+      }
+
+      var grid = document.getElementById('lesson-grid');
+      var progress = document.getElementById('progress');
+      var progressFill = document.getElementById('progress-fill');
+      var progressLabel = document.getElementById('progress-label');
+      function updateProgress() {
+        var count = lessons.filter(function (_, i) { return read[i]; }).length;
+        progress.setAttribute('aria-valuenow', String(count));
+        progressFill.style.width = (count / lessons.length * 100) + '%';
+        progressLabel.textContent = count + ' of ' + lessons.length + ' lessons read';
+      }
+
+      lessons.forEach(function (lesson, i) {
+        var details = el('details', 'lesson');
+        var summaryEl = document.createElement('summary');
+        summaryEl.appendChild(el('span', 'lesson-number', 'Lesson ' + (i + 1)));
+        summaryEl.appendChild(el('span', 'lesson-title', lesson.title));
+        details.appendChild(summaryEl);
+        var body = el('div', 'lesson-body');
+        body.appendChild(el('p', '', lesson.body));
+        var link = el('a', 'source-link', 'Source: ' + lesson.file + ' ↗');
+        link.href = REPO + lesson.file;
+        body.appendChild(link);
+        var label = document.createElement('label');
+        var box = document.createElement('input');
+        box.type = 'checkbox';
+        box.checked = !!read[i];
+        box.addEventListener('change', function () {
+          if (box.checked) read[i] = true; else delete read[i];
+          save();
+          updateProgress();
+        });
+        label.appendChild(box);
+        label.appendChild(document.createTextNode('Mark as read'));
+        body.appendChild(label);
+        details.appendChild(body);
+        grid.appendChild(details);
+      });
+      updateProgress();
+    }());
+  </script>
+</body>
+</html>

@@ -6,6 +6,8 @@ _Automating Azure compliance validation, visual evidence collection, and remedia
 
 > Personal project. Not an official Microsoft product, and not a HITRUST certification or assessment tool.
 
+**Project page:** [anbhandari-msft.github.io/trustlens-showcase](https://anbhandari-msft.github.io/trustlens-showcase/) — an interactive walkthrough of the pipeline, architecture decisions, test coverage, lessons learned, and the demo video.
+
 ## Overview
 
 Collecting audit-ready compliance evidence for Azure is slow and error-prone: engineers manually screenshot portal blades, transcribe configuration values, and hope nothing drifted between capture and report. TrustLens removes that manual toil.
